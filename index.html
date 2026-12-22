@@ -120,9 +120,9 @@
     color: #2BB2FC;
   }
 </style>
-<link rel="stylesheet" href="https://sibforms.com/forms/end-form/build/sib-styles.css">
+<!-- Styly Breva (sib-styles.css) se načítají až po otevření formuláře, viz nactiFormular() na konci souboru. -->
 
-<style>
+<style id="stylWebu">
 :root{
   --cream:#FAF6F0;
   --teal:#2C5F5D;
@@ -338,6 +338,7 @@ ul.plain li::before{content:"\2013";position:absolute;left:0;color:var(--terra);
 }
 .modal-close:hover{color:var(--teal);background:var(--sand)}
 .modal-box p{margin-bottom:16px}
+.modal-box .modal-note{font-size:.86rem;color:var(--grey)}
 
 /* ---------- FAQ ---------- */
 .faq{margin-top:8px}
@@ -726,7 +727,9 @@ footer .brand span{color:#E8A583}
          Zkopíruj CELÝ kód (i se <script> tagem) a nic v něm neuprav.
          Postup je popsaný v odpovědi níže.
     ============================================================ -->
-    <div id="brevo-form-slot">
+    <p class="modal-note">Formulář provozuje Brevo a před roboty ho chrání Google reCAPTCHA. Obě služby se načetly až teď, po otevření okna. Podrobnosti najdete v <a href="/zasady-ochrany-osobnich-udaju.html" target="_blank" rel="noopener">zásadách ochrany osobních údajů</a>.</p>
+    <p id="formStav" role="status">Načítám formulář…</p>
+    <div id="brevo-form-slot" hidden>
       <div class="sib-form" style="text-align: center;
          background-color: #EFF2F7; 
         
@@ -2040,11 +2043,7 @@ footer .brand span{color:#E8A583}
 
 
 
-<script defer src="https://sibforms.com/forms/end-form/build/main.js"></script>
-
-
-
-<script src="https://www.google.com/recaptcha/api.js?hl=en"></script>
+<!-- Skripty Breva a Google reCAPTCHA se načítají až po otevření formuláře, viz nactiFormular() níže. -->
 
 <footer>
   <div class="wrap">
@@ -2136,10 +2135,55 @@ document.addEventListener("DOMContentLoaded", function () {
   var modalTerminy = document.getElementById("modalTerminy");
   var modalTerminyClose = document.getElementById("modalTerminyClose");
 
+  // Brevo a Google reCAPTCHA: nic se nestahuje, dokud návštěvník neotevře formulář
+  var formularStav = "nenacteno";
+
+  function pridejSkript(adresa) {
+    return new Promise(function (hotovo, chyba) {
+      var s = document.createElement("script");
+      s.src = adresa;
+      s.async = false;
+      s.onload = hotovo;
+      s.onerror = chyba;
+      document.body.appendChild(s);
+    });
+  }
+
+  function pridejStyl(adresa) {
+    return new Promise(function (hotovo, chyba) {
+      var l = document.createElement("link");
+      l.rel = "stylesheet";
+      l.href = adresa;
+      l.onload = hotovo;
+      l.onerror = chyba;
+      document.head.insertBefore(l, document.getElementById("stylWebu"));
+    });
+  }
+
+  function nactiFormular() {
+    if (formularStav !== "nenacteno") { return; }
+    formularStav = "nacita";
+    var stav = document.getElementById("formStav");
+    var slot = document.getElementById("brevo-form-slot");
+    Promise.all([
+      pridejStyl("https://sibforms.com/forms/end-form/build/sib-styles.css"),
+      pridejSkript("https://www.google.com/recaptcha/api.js?hl=cs"),
+      pridejSkript("https://sibforms.com/forms/end-form/build/main.js")
+    ]).then(function () {
+      formularStav = "hotovo";
+      stav.hidden = true;
+      slot.hidden = false;
+    }).catch(function () {
+      formularStav = "chyba";
+      stav.textContent = "Formulář se nepodařilo načíst. Obnovte stránku, nebo mi napište na info@rodinnevzorce.cz a na termíny vás upozorním.";
+    });
+  }
+
   function openModalTerminy(e) {
     if (e) { e.preventDefault(); }
     modalTerminy.hidden = false;
     document.body.style.overflow = "hidden";
+    nactiFormular();
   }
   function closeModalTerminy() {
     modalTerminy.hidden = true;
